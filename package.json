@@ -1,0 +1,14 @@
+{
+  "name": "ddia",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "workspaces": ["labs/*"],
+  "scripts": {
+    "7-replication": "npm run dev -w labs/07-replication",
+    "7-replication:check": "npm run check -w labs/07-replication",
+    "7-replication:lag": "npm run lag -w labs/07-replication",
+    "7-replication:slow": "npm run db:slow -w labs/07-replication",
+    "7-replication:down": "npm run db:down -w labs/07-replication"
+  }
+}

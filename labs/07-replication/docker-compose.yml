@@ -1,0 +1,38 @@
+# One leader, one follower, Postgres streaming replication.
+# The follower copies the leader once (pg_basebackup), then streams every change.
+services:
+  leader:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: auctions
+    command: postgres -c wal_level=replica -c max_wal_senders=5
+    ports: ["5432:5432"]
+    volumes:
+      - ./db/leader-init.sh:/docker-entrypoint-initdb.d/01-replication.sh
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/02-schema.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-d", "auctions"]
+      interval: 1s
+      retries: 30
+
+  follower:
+    image: postgres:17
+    user: postgres
+    depends_on:
+      leader: { condition: service_healthy }
+    environment:
+      PGPASSWORD: replicator
+    ports: ["5433:5432"]
+    # FOLLOWER_DELAY makes the follower apply changes late, to simulate lag.
+    # Try: FOLLOWER_DELAY=3s docker compose up -d
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        if [ ! -s "$$PGDATA/PG_VERSION" ]; then
+          echo "copying the leader..."
+          until pg_basebackup -h leader -U replicator -D "$$PGDATA" -R -X stream; do sleep 1; done
+          chmod 0700 "$$PGDATA"
+        fi
+        exec postgres -c hot_standby=on -c recovery_min_apply_delay=${FOLLOWER_DELAY:-0}
